@@ -1,0 +1,10 @@
+tools: 
+- read
+- search
+mcp-servers:
+jira: 
+  type: "local"
+  command: "npx"
+  args:
+    - "-y"
+    - "jira-mcp"
