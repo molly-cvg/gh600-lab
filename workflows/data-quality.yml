@@ -1,0 +1,55 @@
+name: Data Quality CI
+
+on:
+  push:
+    branches: main # TODO: only main
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      min_rows:
+        description: "Minimum expected row count"
+        required: false
+        default: "3" # TODO (quote it!)
+        type: string
+
+permissions:
+  contents: read # TODO: read-only access to repo contents
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true # TODO
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # TODO: let both versions finish even if one fails
+      matrix:
+        python-version: ["3.11", "3.12"] # TODO: 3.11 and 3.12 (remember S2!)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install pytest
+      - run: pytest -q # TODO: run the tests quietly
+  profile:
+    needs: test # TODO: wait for test
+    runs-on: ubuntu-latest
+    outputs:
+      row_count: ${{ steps.count.outputs.row_count }}   # job output ← step output
+    steps:
+      - uses: actions/checkout@v4          # why again? (hint: jobs don't share a disk)
+      - id: count                          # the id is what makes steps.count.* work
+        run: |
+          rows=$(($(wc -l < data/sales.csv) - 1))
+          echo "row_count=$rows" >> "$GITHUB_OUTPUT"
+          echo "### Profile" >> "$GITHUB_STEP_SUMMARY"
+          echo "Rows: $rows" >> "$GITHUB_STEP_SUMMARY"
+      - run: python scripts/profile.py > profile.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-report # TODO: profile-report
+          path: profile.md
+          retention-days: 5 # TODO: 5
+          if-no-files-found: error # TODO: error
